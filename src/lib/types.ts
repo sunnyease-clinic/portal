@@ -34,6 +34,17 @@ export type ClinicalRule = {
   description?: string | null;
 };
 
+export type DryWeightPoint = {
+  date: string;
+  dry_weight: number;
+};
+
+export type ShareSummary = {
+  note: string;
+  dry_weight_history: DryWeightPoint[];
+  active_problems: string[];
+};
+
 export type PatientDashboard = {
   display_name: string;
   is_demo?: boolean;
@@ -41,6 +52,7 @@ export type PatientDashboard = {
   historical_reports: HistoricalReport[];
   upcoming_appointments?: UpcomingAppointment[];
   active_medications?: ActiveMedication[];
+  share_summary?: ShareSummary | null;
   last_updated: string | null;
 };
 

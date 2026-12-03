@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { onRequestGet as dashboard } from "./dashboard";
 import { onRequestPost as login } from "./login";
 import { onRequestPost as changePassword } from "./password";
+import { onRequestGet as shareDashboard } from "./share/dashboard";
 import { onRequestPost as verifyShare } from "./share/verify";
 import { signSession } from "../_lib/session";
 import type { Env } from "../_lib/types";
@@ -246,5 +247,162 @@ describe("patient-facing API routes", () => {
     expect(body.patient.upcoming_appointments).toEqual([]);
     expect(body.patient.active_medications).toEqual([]);
     expect(body.rules[0].description).toBe("體內的鐵質倉庫");
+  });
+
+  it("returns share_summary and strips upcoming_appointments in share/dashboard", async () => {
+    const cloudId = "a".repeat(64);
+    const expiry = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/rest/v1/cloud_shares?")) {
+        return Response.json([{
+          share_id: "12345678-1234-1234-1234-123456789abc",
+          patient_ids: [cloudId],
+          birth_years: [1965],
+          require_verification: true,
+          expires_at: expiry,
+          share_context: {
+            note: "請評估降壓藥調整",
+            patients: {
+              [cloudId]: {
+                dry_weight_history: [
+                  { date: "2026-07-03", dry_weight: 61.5 },
+                  { date: "2026-11-18", dry_weight: 60.0 },
+                ],
+                active_problems: ["ESRD on regular HD", "Hypertension"],
+              },
+            },
+          },
+        }]);
+      }
+      if (url.includes("/rest/v1/cloud_patients?")) {
+        return Response.json([{
+          cloud_id: cloudId,
+          display_name: "王先生",
+          is_demo: false,
+          is_active: true,
+          trend_data: [],
+          historical_reports: [{ report_month: "2026-11", final_output: "衛教內容" }],
+          upcoming_appointments: [{ appt_date: "2026-12-10", hospital_name: "某醫院" }],
+          active_medications: [{ drug_name: "Amlodipine", frequency: "QD" }],
+          last_updated: "2026-12-03T00:00:00+08:00",
+        }]);
+      }
+      if (url.includes("/rest/v1/cloud_clinical_rules?")) {
+        return Response.json([]);
+      }
+      throw new Error(`unexpected_fetch:${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const token = await signSession(
+      { scope: "share", shareId: "12345678-1234-1234-1234-123456789abc" },
+      env.PORTAL_SESSION_SECRET,
+      3600,
+    );
+    const context = {
+      request: new Request("https://portal.example/api/share/dashboard", {
+        method: "GET",
+        headers: { Cookie: `portal_share=${token}` },
+      }),
+      env,
+      params: {},
+      data: {},
+      functionPath: "",
+      next: () => Promise.resolve(new Response()),
+      waitUntil: () => undefined,
+      passThroughOnException: () => undefined,
+    } as unknown as Parameters<typeof shareDashboard>[0];
+
+    const response = await shareDashboard(context);
+    expect(response.status).toBe(200);
+    const body = await response.json() as {
+      patients: Array<{
+        upcoming_appointments: unknown[];
+        active_medications: unknown[];
+        share_summary?: {
+          note: string;
+          dry_weight_history: Array<{ date: string; dry_weight: number }>;
+          active_problems: string[];
+        };
+      }>;
+    };
+    expect(body.patients).toHaveLength(1);
+    expect(body.patients[0].upcoming_appointments).toEqual([]);
+    expect(body.patients[0].active_medications).toHaveLength(1);
+    expect(body.patients[0].share_summary).toEqual({
+      note: "請評估降壓藥調整",
+      dry_weight_history: [
+        { date: "2026-07-03", dry_weight: 61.5 },
+        { date: "2026-11-18", dry_weight: 60.0 },
+      ],
+      active_problems: ["ESRD on regular HD", "Hypertension"],
+    });
+  });
+
+  it("falls back to base cloud_shares columns on HTTP 400 when share_context is missing", async () => {
+    const cloudId = "a".repeat(64);
+    const expiry = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/rest/v1/cloud_shares?") && url.includes("share_context")) {
+        return new Response("column share_context does not exist", { status: 400 });
+      }
+      if (url.includes("/rest/v1/cloud_shares?")) {
+        return Response.json([{
+          share_id: "12345678-1234-1234-1234-123456789abc",
+          patient_ids: [cloudId],
+          birth_years: [1965],
+          require_verification: true,
+          expires_at: expiry,
+        }]);
+      }
+      if (url.includes("/rest/v1/cloud_patients?")) {
+        return Response.json([{
+          cloud_id: cloudId,
+          display_name: "王先生",
+          is_demo: false,
+          is_active: true,
+          trend_data: [],
+          historical_reports: [],
+          last_updated: "2026-12-03T00:00:00+08:00",
+        }]);
+      }
+      if (url.includes("/rest/v1/cloud_clinical_rules?")) {
+        return Response.json([]);
+      }
+      throw new Error(`unexpected_fetch:${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const token = await signSession(
+      { scope: "share", shareId: "12345678-1234-1234-1234-123456789abc" },
+      env.PORTAL_SESSION_SECRET,
+      3600,
+    );
+    const context = {
+      request: new Request("https://portal.example/api/share/dashboard", {
+        method: "GET",
+        headers: { Cookie: `portal_share=${token}` },
+      }),
+      env,
+      params: {},
+      data: {},
+      functionPath: "",
+      next: () => Promise.resolve(new Response()),
+      waitUntil: () => undefined,
+      passThroughOnException: () => undefined,
+    } as unknown as Parameters<typeof shareDashboard>[0];
+
+    const response = await shareDashboard(context);
+    expect(response.status).toBe(200);
+    const body = await response.json() as {
+      patients: Array<{ share_summary?: { note: string; dry_weight_history: unknown[]; active_problems: unknown[] } }>;
+    };
+    expect(body.patients[0].share_summary).toEqual({
+      note: "",
+      dry_weight_history: [],
+      active_problems: [],
+    });
   });
 });

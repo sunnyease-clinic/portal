@@ -218,6 +218,18 @@ export function formatShortDate(isoDate: string): string {
   return `${Number(parts[1])}/${Number(parts[2])}`;
 }
 
+export function formatSlashDate(isoDate: string): string {
+  const clean = isoDate.slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(clean) ? clean.replaceAll("-", "/") : isoDate;
+}
+
+export function formatDryWeightValue(weight: number): string {
+  const rounded = Math.round(weight * 100) / 100;
+  return Math.abs(rounded * 10 - Math.round(rounded * 10)) < 1e-6
+    ? rounded.toFixed(1)
+    : String(rounded);
+}
+
 export function statusFor(value: number, target: [number | null, number | null]): "達標" | "偏高" | "偏低" {
   const [low, high] = target;
   if (low !== null && value < low) return "偏低";

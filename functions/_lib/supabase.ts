@@ -57,10 +57,21 @@ export async function getClinicalRules(env: Env) {
   );
 }
 
+const BASE_SHARE_SELECT = "share_id,patient_ids,birth_years,require_verification,expires_at";
+const FULL_SHARE_SELECT = `${BASE_SHARE_SELECT},share_context`;
+
 export async function getShare(env: Env, shareId: string): Promise<CloudShareRow | null> {
-  const select = "share_id,patient_ids,birth_years,require_verification,expires_at";
-  const rows = await selectRows<CloudShareRow>(env, `cloud_shares?select=${select}&share_id=eq.${encodeURIComponent(shareId)}&limit=1`);
-  return rows[0] ?? null;
+  const filter = `share_id=eq.${encodeURIComponent(shareId)}&limit=1`;
+  try {
+    const rows = await selectRows<CloudShareRow>(env, `cloud_shares?select=${FULL_SHARE_SELECT}&${filter}`);
+    return rows[0] ?? null;
+  } catch (error) {
+    if (error instanceof Error && error.message === "supabase_select_400") {
+      const rows = await selectRows<CloudShareRow>(env, `cloud_shares?select=${BASE_SHARE_SELECT}&${filter}`);
+      return rows[0] ?? null;
+    }
+    throw error;
+  }
 }
 
 export async function logAccess(env: Env, cloudId: string, displayName: string, action: string) {

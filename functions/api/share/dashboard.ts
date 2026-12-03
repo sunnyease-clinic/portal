@@ -14,7 +14,30 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       getClinicalRules(context.env),
     ]);
     if (!patients.length) return apiError(404, "分享資料尚未同步，請聯絡診所。");
-    return json({ patients: patients.map(publicPatient), rules, expires_at: share.expires_at });
+    const shareContext = share.share_context && typeof share.share_context === "object" ? share.share_context : {};
+    const sharedNote = typeof shareContext.note === "string" ? shareContext.note : "";
+    const patientsContext =
+      shareContext.patients && typeof shareContext.patients === "object" ? shareContext.patients : {};
+
+    const mappedPatients = patients.map((row) => {
+      const pub = publicPatient(row);
+      const ctx = patientsContext[row.cloud_id];
+      const dryWeightHistory = Array.isArray(ctx?.dry_weight_history) ? ctx.dry_weight_history : [];
+      const activeProblems = Array.isArray(ctx?.active_problems)
+        ? ctx.active_problems.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+        : [];
+      return {
+        ...pub,
+        upcoming_appointments: [],
+        share_summary: {
+          note: sharedNote,
+          dry_weight_history: dryWeightHistory,
+          active_problems: activeProblems,
+        },
+      };
+    });
+
+    return json({ patients: mappedPatients, rules, expires_at: share.expires_at });
   } catch {
     return apiError(500);
   }

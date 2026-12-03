@@ -368,8 +368,66 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px c
 }
 
 .featured-report-section { --section-color: #0ea5e9; }
+.share-summary-section { --section-color: #0ea5e9; }
 .appointments-section { --section-color: #14b8a6; }
 .medications-section { --section-color: #6366f1; }
+
+.share-toolbar-title {
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.94rem;
+}
+
+.share-summary-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.share-summary-item h3 {
+  margin: 0 0 6px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.share-note-block {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  background: var(--surface-soft);
+  white-space: pre-wrap;
+  line-height: 1.6;
+  font-size: 0.95rem;
+}
+
+.dry-weight-chain {
+  line-height: 1.75;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.dry-weight-arrow {
+  color: var(--muted);
+}
+
+.dry-weight-latest {
+  color: var(--text);
+  font-weight: 800;
+}
+
+.problem-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
 
 .featured-report-card {
   border: 1px solid var(--border);
@@ -954,6 +1012,42 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px c
     font-size: 8.2px;
     color: #64748b;
     white-space: nowrap;
+  }
+
+  .print-share-box {
+    display: grid;
+    gap: 5px;
+    padding: 7px 10px;
+    border: 1px solid #cbd5e1;
+    border-left: 3px solid #0f766e;
+    border-radius: 0 6px 6px 0;
+    background: #f8fafc;
+    font-size: 10px;
+    line-height: 1.5;
+  }
+
+  .print-share-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: baseline;
+  }
+
+  .print-share-note {
+    white-space: pre-wrap;
+  }
+
+  .print-dw-chain {
+    color: #334155;
+  }
+
+  .print-dw-chain strong {
+    color: #0f172a;
+    font-weight: 800;
+  }
+
+  .print-problem-list {
+    color: #0f172a;
   }
 
   .print-footer {

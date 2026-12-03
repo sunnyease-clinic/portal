@@ -3,7 +3,9 @@ import {
   cleanSourceOrg,
   filterPointsByMonths,
   formatDoctorLabel,
+  formatDryWeightValue,
   formatShortDate,
+  formatSlashDate,
   getTarget,
   METRIC_GROUPS,
   pointsForMetric,
@@ -12,7 +14,7 @@ import {
   type ChartPoint,
   type Metric,
 } from "../lib/clinical";
-import type { ClinicalRule, PatientDashboard } from "../lib/types";
+import type { ClinicalRule, DryWeightPoint, PatientDashboard } from "../lib/types";
 import ReportMarkdown from "./ReportMarkdown";
 
 function formatTargetRange(metric: Metric, [low, high]: [number | null, number | null]): string {
@@ -134,20 +136,59 @@ function PrintSparkline({
   );
 }
 
+function PrintDryWeightChain({ items }: { items: DryWeightPoint[] }) {
+  if (!items.length) return null;
+  if (items.length === 1) {
+    const only = items[0];
+    return (
+      <span className="print-dw-chain">
+        <strong>
+          {formatDryWeightValue(only.dry_weight)} kg ({formatSlashDate(only.date)} 起)
+        </strong>
+      </span>
+    );
+  }
+  const lastIdx = items.length - 1;
+  return (
+    <span className="print-dw-chain">
+      {items.map((item, idx) => {
+        const isLast = idx === lastIdx;
+        const w = formatDryWeightValue(item.dry_weight);
+        const d = formatSlashDate(item.date);
+        return (
+          <span key={`${item.date}-${idx}`}>
+            {idx > 0 && " → "}
+            {isLast ? <strong>{w} kg ({d})</strong> : `${w} (${d})`}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 export default function PrintSummary({
   patient,
   rules,
   windowMonths,
   updatedLabel,
+  shareMode = false,
 }: {
   patient: PatientDashboard;
   rules: ClinicalRule[];
   windowMonths: 3 | 6 | 12;
   updatedLabel: string;
+  shareMode?: boolean;
 }) {
-  const latestReport = patient.historical_reports?.[0] ?? null;
-  const appointments = patient.upcoming_appointments ?? [];
+  const latestReport = shareMode ? null : (patient.historical_reports?.[0] ?? null);
+  const appointments = shareMode ? [] : (patient.upcoming_appointments ?? []);
   const medications = patient.active_medications ?? [];
+  const shareSummary = shareMode ? (patient.share_summary ?? null) : null;
+  const hasShareSummary = Boolean(
+    shareSummary &&
+      (shareSummary.note.trim() ||
+        shareSummary.dry_weight_history.length > 0 ||
+        shareSummary.active_problems.length > 0),
+  );
 
   const groupedRows = useMemo(() => {
     let withinCount = 0;
@@ -187,7 +228,7 @@ export default function PrintSummary({
           </span>
           <div>
             <div className="print-clinic-name">向怡診所 · 血液透析中心</div>
-            <h1>個人健康與就醫摘要</h1>
+            <h1>{shareMode ? "外院回診與透析摘要" : "個人健康與就醫摘要"}</h1>
           </div>
         </div>
         <div className="print-meta">
@@ -203,6 +244,37 @@ export default function PrintSummary({
           )}
         </div>
       </header>
+
+      {shareMode && hasShareSummary && shareSummary && (
+        <section className="print-block print-share-summary">
+          <div className="print-section-title">
+            <h2>外院回診摘要</h2>
+            <span>醫師交班與回診參考</span>
+          </div>
+          <div className="print-share-box">
+            {shareSummary.note.trim() && (
+              <div className="print-share-row">
+                <strong>回診備註：</strong>
+                <span className="print-share-note">{shareSummary.note}</span>
+              </div>
+            )}
+            {shareSummary.dry_weight_history.length > 0 && (
+              <div className="print-share-row">
+                <strong>乾體重變化：</strong>
+                <PrintDryWeightChain items={shareSummary.dry_weight_history} />
+              </div>
+            )}
+            {shareSummary.active_problems.length > 0 && (
+              <div className="print-share-row">
+                <strong>Active Problems：</strong>
+                <span className="print-problem-list">
+                  {shareSummary.active_problems.join(" · ")}
+                </span>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {groupedRows.groups.length > 0 && (
         <section className="print-block">

@@ -38,10 +38,26 @@ export type CloudPatientRow = {
   last_updated: string | null;
 };
 
+export type DryWeightEntry = {
+  date: string;
+  dry_weight: number;
+};
+
+export type SharePatientContext = {
+  dry_weight_history?: DryWeightEntry[];
+  active_problems?: string[];
+};
+
+export type ShareContext = {
+  note?: string;
+  patients?: Record<string, SharePatientContext>;
+};
+
 export type CloudShareRow = {
   share_id: string;
   patient_ids: string[];
   birth_years: number[];
   require_verification: boolean | null;
   expires_at: string;
+  share_context?: ShareContext | null;
 };

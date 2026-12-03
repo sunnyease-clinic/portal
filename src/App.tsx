@@ -5,7 +5,9 @@ import {
   cleanSourceOrg,
   filterPointsByMonths,
   formatDoctorLabel,
+  formatDryWeightValue,
   formatShortDate,
+  formatSlashDate,
   getMetricDescription,
   getTarget,
   METRIC_GROUPS,
@@ -19,8 +21,10 @@ import type {
   ActiveMedication,
   ClinicalRule,
   DashboardResponse,
+  DryWeightPoint,
   PatientDashboard,
   ShareDashboardResponse,
+  ShareSummary,
   UpcomingAppointment,
 } from "./lib/types";
 
@@ -117,7 +121,7 @@ function App() {
   }
 
   if (mode === "share-dashboard" && shareDashboard) {
-    const patient = shareDashboard.patients[selectedPatient];
+    const patient = shareDashboard.patients[selectedPatient] ?? shareDashboard.patients[0];
     return (
       <DashboardShell
         dark={dark}
@@ -128,16 +132,22 @@ function App() {
         shareMode
       >
         <div className="share-toolbar">
-          <label htmlFor="patient-select">交班病患</label>
-          <select
-            id="patient-select"
-            value={selectedPatient}
-            onChange={(event) => setSelectedPatient(Number(event.target.value))}
-          >
-            {shareDashboard.patients.map((item, index) => (
-              <option value={index} key={`${item.display_name}-${index}`}>{item.display_name || `病患 ${index + 1}`}</option>
-            ))}
-          </select>
+          {shareDashboard.patients.length > 1 ? (
+            <>
+              <label htmlFor="patient-select">選擇病患</label>
+              <select
+                id="patient-select"
+                value={selectedPatient}
+                onChange={(event) => setSelectedPatient(Number(event.target.value))}
+              >
+                {shareDashboard.patients.map((item, index) => (
+                  <option value={index} key={`${item.display_name}-${index}`}>{item.display_name || `病患 ${index + 1}`}</option>
+                ))}
+              </select>
+            </>
+          ) : (
+            <span className="share-toolbar-title">外院醫師檢視摘要</span>
+          )}
           <span className="expiry-pill">有效至 {formatDateTime(shareDashboard.expires_at)}</span>
         </div>
         <PatientView patient={patient} rules={shareDashboard.rules} shareMode />
@@ -293,9 +303,9 @@ function ShareVerifyCard({ shareId, onSuccess }: { shareId: string; onSuccess: (
 
   return (
     <section className="auth-card" aria-labelledby="share-title">
-      <div className="auth-icon">交班檢視</div>
+      <div className="auth-icon">外院回診 / 交班檢視</div>
       <h1 id="share-title">安全驗證</h1>
-      <p className="auth-intro">請輸入交班名單中任一病患的出生年份。民國或西元皆可。</p>
+      <p className="auth-intro">請輸入名單中任一病患的出生年份。民國或西元皆可。</p>
       <form onSubmit={submit}>
         <label>
           出生年份
@@ -421,10 +431,17 @@ function PatientView({ patient, rules, shareMode = false, demoMode = false }: {
 }) {
   const [windowMonths, setWindowMonths] = useState<TimeWindowMonths>(12);
   const reports = patient.historical_reports ?? [];
-  const latestReport = reports[0] ?? null;
-  const olderReports = reports.slice(1);
-  const appointments = patient.upcoming_appointments ?? [];
+  const latestReport = shareMode ? null : (reports[0] ?? null);
+  const bottomReports = shareMode ? reports : reports.slice(1);
+  const appointments = shareMode ? [] : (patient.upcoming_appointments ?? []);
   const medications = patient.active_medications ?? [];
+  const shareSummary = shareMode ? (patient.share_summary ?? null) : null;
+  const hasShareSummary = Boolean(
+    shareSummary &&
+      (shareSummary.note.trim() ||
+        shareSummary.dry_weight_history.length > 0 ||
+        shareSummary.active_problems.length > 0),
+  );
 
   const summary = useMemo(() => {
     let withinCount = 0;
@@ -468,9 +485,13 @@ function PatientView({ patient, rules, shareMode = false, demoMode = false }: {
       <div className="screen-only">
       <section className="welcome-block">
         <div>
-          <span className="eyebrow">{demoMode ? "公開展示" : shareMode ? "交班安全檢視" : "個人報告"}</span>
-          <h1>{patient.display_name ? `${patient.display_name}您好` : "您好"}</h1>
-          <p>為您整理最近的檢驗趨勢、衛教重點與就醫參考資訊；數值或用藥調整請依醫師指示為準。</p>
+          <span className="eyebrow">{demoMode ? "公開展示" : shareMode ? "外院醫師檢視摘要" : "個人報告"}</span>
+          <h1>{patient.display_name ? `${patient.display_name}${shareMode ? " 透析摘要" : "您好"}` : shareMode ? "透析病患摘要" : "您好"}</h1>
+          <p>
+            {shareMode
+              ? "供外院回診或交班醫師參考之近期透析檢驗趨勢、常規用藥與臨床備註。"
+              : "為您整理最近的檢驗趨勢、衛教重點與就醫參考資訊；數值或用藥調整請依醫師指示為準。"}
+          </p>
         </div>
         {patient.last_updated && <span className="update-pill">資料更新 {formatDateTime(patient.last_updated)}</span>}
       </section>
@@ -487,12 +508,18 @@ function PatientView({ patient, rules, shareMode = false, demoMode = false }: {
               )}
             </div>
             <div className="overview-jumps">
+              {shareMode && hasShareSummary && (
+                <a href="#share-summary" className="jump-link">外院回診摘要</a>
+              )}
               {latestReport && <a href="#latest-report" className="jump-link">最新衛教報告</a>}
               {appointments.length > 0 && (
                 <a href="#appointments-section" className="jump-link">外院預約 ({appointments.length})</a>
               )}
               {medications.length > 0 && (
                 <a href="#medications-section" className="jump-link">目前用藥 ({medications.length})</a>
+              )}
+              {shareMode && bottomReports.length > 0 && (
+                <a href="#reports-section" className="jump-link">歷次衛教 ({bottomReports.length})</a>
               )}
               {officialLineUrl && (
                 <a href={officialLineUrl} target="_blank" rel="noreferrer" className="jump-link line-link">
@@ -518,7 +545,11 @@ function PatientView({ patient, rules, shareMode = false, demoMode = false }: {
         </section>
       )}
 
-      {latestReport && (
+      {shareMode && hasShareSummary && shareSummary && (
+        <ShareSummarySection summary={shareSummary} />
+      )}
+
+      {!shareMode && latestReport && (
         <section id="latest-report" className="health-section featured-report-section" aria-label="最新一期衛教報告">
           <div className="section-heading">
             <span className="section-number">新</span>
@@ -581,9 +612,9 @@ function PatientView({ patient, rules, shareMode = false, demoMode = false }: {
         </section>
       ))}
 
-      <AppointmentsSection appointments={appointments} />
+      {!shareMode && <AppointmentsSection appointments={appointments} />}
       <MedicationsSection medications={medications} />
-      <ReportSection reports={olderReports} hasFeaturedReport={Boolean(latestReport)} />
+      <ReportSection reports={bottomReports} hasFeaturedReport={Boolean(latestReport)} shareMode={shareMode} />
       {!shareMode && !demoMode && !patient.is_demo && <PasswordPanel />}
       <footer className="dashboard-footer">此儀表板供個人照護參考，治療與飲食調整請依醫師指示。</footer>
       </div>
@@ -592,6 +623,7 @@ function PatientView({ patient, rules, shareMode = false, demoMode = false }: {
         rules={rules}
         windowMonths={windowMonths}
         updatedLabel={patient.last_updated ? formatDateTime(patient.last_updated) : ""}
+        shareMode={shareMode}
       />
     </>
   );
@@ -716,21 +748,104 @@ function MedicationsSection({ medications }: { medications: ActiveMedication[] }
   );
 }
 
+function DryWeightChain({ items }: { items: DryWeightPoint[] }) {
+  if (!items.length) return null;
+  if (items.length === 1) {
+    const only = items[0];
+    return (
+      <div className="dry-weight-chain">
+        <strong className="dry-weight-latest">
+          {formatDryWeightValue(only.dry_weight)} kg ({formatSlashDate(only.date)} 起)
+        </strong>
+      </div>
+    );
+  }
+  const lastIdx = items.length - 1;
+  return (
+    <div className="dry-weight-chain">
+      {items.map((item, idx) => {
+        const isLast = idx === lastIdx;
+        const formattedWeight = formatDryWeightValue(item.dry_weight);
+        const formattedDate = formatSlashDate(item.date);
+        return (
+          <span key={`${item.date}-${idx}`} className="dry-weight-step">
+            {idx > 0 && <span className="dry-weight-arrow" aria-hidden="true"> → </span>}
+            {isLast ? (
+              <strong className="dry-weight-latest">
+                {formattedWeight} kg ({formattedDate})
+              </strong>
+            ) : (
+              <span>
+                {formattedWeight} ({formattedDate})
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function ShareSummarySection({ summary }: { summary: ShareSummary }) {
+  const hasNote = summary.note.trim().length > 0;
+  const hasDryWeight = summary.dry_weight_history.length > 0;
+  const hasProblems = summary.active_problems.length > 0;
+  if (!hasNote && !hasDryWeight && !hasProblems) return null;
+
+  return (
+    <section id="share-summary" className="health-section share-summary-section" aria-label="外院回診摘要">
+      <div className="section-heading">
+        <span className="section-number">診</span>
+        <div>
+          <h2>外院回診摘要</h2>
+          <p>向怡診所整理之回診溝通備註、近期乾體重變化與現行問題清單</p>
+        </div>
+      </div>
+      <div className="share-summary-card">
+        {hasNote && (
+          <div className="share-summary-item">
+            <h3>給外院醫師備註</h3>
+            <p className="share-note-block">{summary.note}</p>
+          </div>
+        )}
+        {hasDryWeight && (
+          <div className="share-summary-item">
+            <h3>近期乾體重調整紀錄</h3>
+            <DryWeightChain items={summary.dry_weight_history} />
+          </div>
+        )}
+        {hasProblems && (
+          <div className="share-summary-item">
+            <h3>Active Problems</h3>
+            <ul className="problem-list">
+              {summary.active_problems.map((problem, index) => (
+                <li key={`${problem}-${index}`}>{problem}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function ReportSection({
   reports,
   hasFeaturedReport,
+  shareMode = false,
 }: {
   reports: PatientDashboard["historical_reports"];
   hasFeaturedReport: boolean;
+  shareMode?: boolean;
 }) {
   if (!reports?.length) return null;
   return (
-    <section className="health-section reports-section">
+    <section id="reports-section" className="health-section reports-section">
       <div className="section-heading">
         <span className="section-number">報</span>
         <div>
-          <h2>{hasFeaturedReport ? "過往歷史衛教報告" : "歷史衛教報告"}</h2>
-          <p>展開月份即可回顧過往的追蹤說明</p>
+          <h2>{shareMode ? "病友歷次衛教紀錄（參考）" : hasFeaturedReport ? "過往歷史衛教報告" : "歷史衛教報告"}</h2>
+          <p>{shareMode ? "依月份收合提供病友端衛教紀錄，需要時可展開查閱" : "展開月份即可回顧過往的追蹤說明"}</p>
         </div>
       </div>
       <div className="report-list">

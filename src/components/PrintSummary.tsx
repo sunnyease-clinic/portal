@@ -228,7 +228,7 @@ export default function PrintSummary({
           </span>
           <div>
             <div className="print-clinic-name">向怡診所 · 血液透析中心</div>
-            <h1>{shareMode ? "外院回診與透析摘要" : "個人健康與就醫摘要"}</h1>
+            <h1>{shareMode ? "臨床近況總覽" : "個人健康與就醫摘要"}</h1>
           </div>
         </div>
         <div className="print-meta">
@@ -248,13 +248,13 @@ export default function PrintSummary({
       {shareMode && hasShareSummary && shareSummary && (
         <section className="print-block print-share-summary">
           <div className="print-section-title">
-            <h2>外院回診摘要</h2>
-            <span>醫師交班與回診參考</span>
+            <h2>臨床近況摘要</h2>
+            <span>敬供共同照護診療參考</span>
           </div>
           <div className="print-share-box">
             {shareSummary.note.trim() && (
               <div className="print-share-row">
-                <strong>回診備註：</strong>
+                <strong>致共同照護醫師：</strong>
                 <span className="print-share-note">{shareSummary.note}</span>
               </div>
             )}

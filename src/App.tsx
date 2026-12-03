@@ -146,7 +146,7 @@ function App() {
               </select>
             </>
           ) : (
-            <span className="share-toolbar-title">外院醫師檢視摘要</span>
+            <span className="share-toolbar-title">臨床近況</span>
           )}
           <span className="expiry-pill">有效至 {formatDateTime(shareDashboard.expires_at)}</span>
         </div>
@@ -303,7 +303,7 @@ function ShareVerifyCard({ shareId, onSuccess }: { shareId: string; onSuccess: (
 
   return (
     <section className="auth-card" aria-labelledby="share-title">
-      <div className="auth-icon">外院回診 / 交班檢視</div>
+      <div className="auth-icon">共同照護檢視</div>
       <h1 id="share-title">安全驗證</h1>
       <p className="auth-intro">請輸入名單中任一病患的出生年份。民國或西元皆可。</p>
       <form onSubmit={submit}>
@@ -485,11 +485,11 @@ function PatientView({ patient, rules, shareMode = false, demoMode = false }: {
       <div className="screen-only">
       <section className="welcome-block">
         <div>
-          <span className="eyebrow">{demoMode ? "公開展示" : shareMode ? "外院醫師檢視摘要" : "個人報告"}</span>
-          <h1>{patient.display_name ? `${patient.display_name}${shareMode ? " 透析摘要" : "您好"}` : shareMode ? "透析病患摘要" : "您好"}</h1>
+          <span className="eyebrow">{demoMode ? "公開展示" : shareMode ? "臨床近況" : "個人報告"}</span>
+          <h1>{patient.display_name ? `${patient.display_name}${shareMode ? " 臨床近況總覽" : "您好"}` : shareMode ? "病患臨床近況總覽" : "您好"}</h1>
           <p>
             {shareMode
-              ? "供外院回診或交班醫師參考之近期透析檢驗趨勢、常規用藥與臨床備註。"
+              ? "感謝共同照護本院病友，謹整理近期檢驗趨勢、常規用藥與臨床近況，敬供診療參考。"
               : "為您整理最近的檢驗趨勢、衛教重點與就醫參考資訊；數值或用藥調整請依醫師指示為準。"}
           </p>
         </div>
@@ -509,7 +509,7 @@ function PatientView({ patient, rules, shareMode = false, demoMode = false }: {
             </div>
             <div className="overview-jumps">
               {shareMode && hasShareSummary && (
-                <a href="#share-summary" className="jump-link">外院回診摘要</a>
+                <a href="#share-summary" className="jump-link">臨床近況摘要</a>
               )}
               {latestReport && <a href="#latest-report" className="jump-link">最新衛教報告</a>}
               {appointments.length > 0 && (
@@ -793,18 +793,18 @@ function ShareSummarySection({ summary }: { summary: ShareSummary }) {
   if (!hasNote && !hasDryWeight && !hasProblems) return null;
 
   return (
-    <section id="share-summary" className="health-section share-summary-section" aria-label="外院回診摘要">
+    <section id="share-summary" className="health-section share-summary-section" aria-label="臨床近況摘要">
       <div className="section-heading">
         <span className="section-number">診</span>
         <div>
-          <h2>外院回診摘要</h2>
-          <p>向怡診所整理之回診溝通備註、近期乾體重變化與現行問題清單</p>
+          <h2>臨床近況摘要</h2>
+          <p>向怡診所整理之補充說明、近期乾體重變化與現行問題清單</p>
         </div>
       </div>
       <div className="share-summary-card">
         {hasNote && (
           <div className="share-summary-item">
-            <h3>給外院醫師備註</h3>
+            <h3>致共同照護醫師</h3>
             <p className="share-note-block">{summary.note}</p>
           </div>
         )}
